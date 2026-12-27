@@ -13,6 +13,9 @@ from typing import Any
 
 from deeptutor.core.tool_protocol import BaseTool, ToolDefinition, ToolParameter, ToolResult
 from deeptutor.exam.tools import PlanBuilderTool, TimePressureTool, WeakPointRankerTool
+from deeptutor.scenes.dsl import SCENE_KINDS
+from deeptutor.scenes.service import execute_interactive_scene
+from deeptutor.scenes.templates import TEMPLATE_IDS
 from deeptutor.tools.prompting import load_prompt_hints
 
 logger = logging.getLogger(__name__)
@@ -1507,6 +1510,75 @@ class VideoUnderstandTool(_PromptHintsMixin, BaseTool):
         return natural, json_data
 
 
+class InteractiveSceneTool(_PromptHintsMixin, BaseTool):
+    """在对话消息里生成可交互的理工科可视化场景（模板优先，受限 Scene DSL 兜底）。"""
+
+    def get_definition(self) -> ToolDefinition:
+        return ToolDefinition(
+            name="interactive_scene",
+            description=(
+                "Render an interactive, deterministic mini-lab inside the chat for a STEM concept or "
+                "problem (vector space, 2D matrix transforms, function graphs with sliders, step-by-step "
+                "derivations). Prefer passing a fitting built-in `template` (no extra LLM call); omit "
+                "`template` only when none fits, then a constrained Scene DSL is generated. The scene "
+                "is drawn in the user's message and can be dragged/slid; you only receive a short "
+                "summary back, so guide the user in 1-2 sentences afterwards."
+            ),
+            parameters=[
+                ToolParameter(
+                    name="topic",
+                    type="string",
+                    description=(
+                        "The knowledge point or problem statement to visualize; quote the user's "
+                        "wording when possible."
+                    ),
+                ),
+                ToolParameter(
+                    name="scene_kind",
+                    type="string",
+                    description="Which scene family to render.",
+                    enum=list(SCENE_KINDS),
+                ),
+                ToolParameter(
+                    name="intent",
+                    type="string",
+                    description=(
+                        "What the user should understand or manipulate, e.g. 'drag vector b and "
+                        "watch the projection change'."
+                    ),
+                    required=False,
+                    default="",
+                ),
+                ToolParameter(
+                    name="template",
+                    type="string",
+                    description=(
+                        "Built-in template id to fill; use it whenever it fits the request. Omit it "
+                        "only for a custom scene."
+                    ),
+                    enum=list(TEMPLATE_IDS),
+                    required=False,
+                    default="",
+                ),
+                ToolParameter(
+                    name="params_json",
+                    type="string",
+                    description=(
+                        'Optional JSON object string of known values or template overrides, e.g. '
+                        '{"a":[3,1],"b":[4,-2]} or {"expr":"a*x^2","a":1}. Keep it small.'
+                    ),
+                    required=False,
+                    default="",
+                ),
+            ],
+        )
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        # 业务逻辑全部在 scenes.service 中（便于单测），工具壳只做协议转发；
+        # 该函数保证不抛异常，失败时返回 success=False 的 ToolResult。
+        return await execute_interactive_scene(kwargs)
+
+
 BUILTIN_TOOL_TYPES: tuple[type[BaseTool], ...] = (
     BrainstormTool,
     RAGTool,
@@ -1523,6 +1595,7 @@ BUILTIN_TOOL_TYPES: tuple[type[BaseTool], ...] = (
     GithubTool,
     AskUserTool,
     VideoUnderstandTool,
+    InteractiveSceneTool,
     TimePressureTool,
     WeakPointRankerTool,
     PlanBuilderTool,
@@ -1574,6 +1647,7 @@ __all__ = [
     "CodeExecutionTool",
     "GeoGebraAnalysisTool",
     "GithubTool",
+    "InteractiveSceneTool",
     "ListNotebookTool",
     "PaperSearchToolWrapper",
     "RAGTool",

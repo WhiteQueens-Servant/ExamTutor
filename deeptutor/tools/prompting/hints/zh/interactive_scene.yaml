@@ -1,0 +1,15 @@
+short_description: "在聊天消息中直接渲染可拖动/可调参的理工科交互场景（向量空间、2D 矩阵变换、参数函数图像、推导步骤），由前端确定性运行时绘制。"
+when_to_use: "当讲解空间/几何/向量/线性变换/函数参数/公式推导等『动手操作才直观』的理工科知识点或题目时调用；纯概念问答、纯计算、用户没有理解障碍时不要调用。每轮讲解最多调用一次。"
+input_format: |
+  {"topic": "知识点或题目原文", "scene_kind": "vector_space|transform_2d|function_graph|proof_steps",
+   "intent": "希望用户观察/操作什么", "template": "可选：vector_projection|matrix_transform|function_param|proof_pythagoras",
+   "params_json": "可选 JSON 字符串：模板参数或已知数值"}
+  模板（优先使用，命中后不再多调用一次模型）：
+  - vector_projection（vector_space）：参数 a、b 为 [x,y]，[x,y] 量程 ±10；show 可选 coordinates/sum/dot/angle/projection
+  - matrix_transform（transform_2d）：参数 matrix 为 2x2 数字（每项 ±3）、vector 为 [x,y]（±4）
+  - function_param（function_graph）：参数 expr（可用 x 与 a，如 a*sin(x)）、a（-2..2）
+  - proof_pythagoras（proof_steps）：无参数
+  没有合适模板时才省略 template，让后端按场景族生成受限 DSL。
+guideline: "调用后场景会直接显示在用户消息里并可交互；你随后只会收到一段简短摘要（含 scene_id 和可用交互），看不到场景内部细节。请用 1–2 句话引导用户试着拖一拖/调一调并点明要观察的结论，然后正常 FINISH。不要在回复里输出坐标、JSON 或代码。"
+note: "返回 success=false 表示场景没生成（参数不合法、模板与场景族不匹配、未配置 LLM 等）：按错误提示改用一个匹配的 template 或改成文字讲解；不要原样反复重试同一次调用。"
+phase: "exploration"

@@ -1,0 +1,15 @@
+short_description: "Render an interactive, draggable/slidable STEM mini-lab (vector space, 2D matrix transform, parameterized function graph, derivation steps) directly inside the chat message using the frontend's deterministic runtime."
+when_to_use: "Use when explaining a STEM concept or problem whose intuition comes from manipulating it (vectors, geometric/linear transforms, function parameters, step-by-step derivations). Do not use for pure factual Q&A or simple arithmetic. At most once per explanation."
+input_format: |
+  {"topic": "the concept or problem statement", "scene_kind": "vector_space|transform_2d|function_graph|proof_steps",
+   "intent": "what the user should observe or manipulate", "template": "optional: vector_projection|matrix_transform|function_param|proof_pythagoras",
+   "params_json": "optional JSON object string with template params or known values"}
+  Templates (prefer these; a hit needs no extra model call):
+  - vector_projection (vector_space): params a, b as [x, y] within ±10; show subset of coordinates/sum/dot/angle/projection
+  - matrix_transform (transform_2d): params matrix 2x2 (entries within ±3), vector [x, y] within ±4
+  - function_param (function_graph): params expr (use x and a, e.g. a*sin(x)), a within -2..2
+  - proof_pythagoras (proof_steps): no params
+  Omit template only when no template fits, so the backend generates a constrained DSL for that scene family.
+guideline: "The scene appears in the user's message and is interactive right away; you only receive a short summary back (scene_id + available interactions), never the DSL details. Follow up with 1-2 sentences guiding the user to drag/slide and stating what to observe, then FINISH normally. Never print coordinates, JSON or code in your reply."
+note: "success=false means the scene was not generated (invalid params, template/scene_kind mismatch, LLM not configured, etc.). Follow the error hint: retry with a matching template or fall back to a plain-text explanation; do not resend the identical call."
+phase: "exploration"

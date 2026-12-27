@@ -1,0 +1,694 @@
+/*
+ * interactive_scene「舞台」视觉系统（V2 视觉迭代，样例：vector_space / transform_2d）。
+ *
+ * 设计目标：借鉴 3b1b 式高对比、强层次感的教学可视化语言——
+ *   · 深色主题：黑底霓虹舞台（发光线条、景深叠层、大字号衬线读数）；
+ *   · 浅色主题：纸感舞台的升级版（暖色纸面 + 环境光 + 叠层投影，保持印刷物质感）。
+ * 所有颜色都以 --sc-* 变量注入，渲染器只引用变量，从而自动跟随应用主题（.dark / .theme-snow）。
+ */
+
+.scene-stage {
+  /* —— 浅色（Cream / Snow）默认值 —— */
+  --sc-bg-a: #fffdf8;
+  --sc-bg-b: #f7f0e2;
+  --sc-bg-c: #ece1cd;
+  --sc-ink: #1d2430;
+  --sc-muted: #6c675c;
+  --sc-line: #dcd2bf;
+  --sc-grid: rgba(44, 51, 64, 0.07);
+  --sc-grid-major: rgba(44, 51, 64, 0.16);
+  --sc-axis: rgba(44, 51, 64, 0.55);
+  --sc-teal: #0f766e;
+  --sc-blue: #1d4ed8;
+  --sc-gold: #a16207;
+  --sc-coral: #be123c;
+  --sc-violet: #6d28d9;
+  --sc-teal-glow: rgba(15, 118, 110, 0.35);
+  --sc-blue-glow: rgba(29, 78, 216, 0.35);
+  --sc-gold-glow: rgba(161, 98, 7, 0.35);
+  --sc-coral-glow: rgba(190, 18, 60, 0.35);
+  --sc-glow-r: 0.12px;
+  --sc-glow-r-strong: 0.2px;
+  --sc-plane-fill: rgba(29, 78, 216, 0.08);
+  --sc-plane-edge: rgba(29, 78, 216, 0.7);
+  --sc-square-fill: rgba(29, 78, 216, 0.22);
+  --sc-square-edge: #1e40af;
+  --sc-ghost-fill: rgba(246, 240, 228, 0.92);
+  --sc-ghost-stroke: rgba(44, 51, 64, 0.34);
+  --sc-ghost-grid: rgba(44, 51, 64, 0.15);
+  --sc-floor-glow: rgba(29, 78, 216, 0.18);
+  --sc-chip-bg: rgba(255, 255, 255, 0.55);
+  --sc-chip-line: rgba(44, 51, 64, 0.14);
+  --sc-shadow: 0 22px 44px -24px rgba(74, 55, 22, 0.45), 0 2px 0 rgba(255, 255, 255, 0.65) inset;
+  --sc-header-line: rgba(44, 51, 64, 0.12);
+  --sc-panel-wash: rgba(255, 255, 255, 0.42);
+
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--sc-line);
+  color: var(--sc-ink);
+  background:
+    radial-gradient(90% 75% at 0% 0%, rgba(15, 118, 110, 0.1), transparent 62%),
+    radial-gradient(85% 70% at 100% 100%, rgba(161, 98, 7, 0.1), transparent 62%),
+    linear-gradient(160deg, var(--sc-bg-a), var(--sc-bg-b) 55%, var(--sc-bg-c));
+  box-shadow: var(--sc-shadow);
+}
+
+/* Snow（冷色浅色主题）：换成冷纸面，配色不变 */
+.theme-snow .scene-stage {
+  --sc-bg-a: #fbfdff;
+  --sc-bg-b: #eef4fa;
+  --sc-bg-c: #e0e9f3;
+  --sc-line: #cfdbe8;
+  --sc-ghost-fill: rgba(240, 246, 252, 0.9);
+  --sc-shadow: 0 22px 44px -24px rgba(22, 48, 84, 0.35), 0 2px 0 rgba(255, 255, 255, 0.7) inset;
+}
+
+/* 深色（Dark / Glass）：霓虹舞台 */
+.dark .scene-stage {
+  --sc-bg-a: #101d2a;
+  --sc-bg-b: #060b11;
+  --sc-bg-c: #020305;
+  --sc-ink: #eef4fa;
+  --sc-muted: #8fa4b7;
+  --sc-line: rgba(88, 196, 221, 0.22);
+  --sc-grid: rgba(88, 196, 221, 0.1);
+  --sc-grid-major: rgba(88, 196, 221, 0.24);
+  --sc-axis: rgba(159, 232, 255, 0.62);
+  --sc-teal: #5cd0b3;
+  --sc-blue: #58c4dd;
+  --sc-gold: #f4d35e;
+  --sc-coral: #fc6255;
+  --sc-violet: #b39dff;
+  --sc-teal-glow: rgba(92, 208, 179, 0.9);
+  --sc-blue-glow: rgba(88, 196, 221, 0.9);
+  --sc-gold-glow: rgba(244, 211, 94, 0.85);
+  --sc-coral-glow: rgba(252, 98, 85, 0.9);
+  --sc-glow-r: 0.34px;
+  --sc-glow-r-strong: 0.55px;
+  --sc-plane-fill: rgba(10, 20, 32, 0.72);
+  --sc-plane-edge: rgba(88, 196, 221, 0.75);
+  --sc-square-fill: rgba(88, 196, 221, 0.26);
+  --sc-square-edge: #c8f2ff;
+  --sc-ghost-fill: rgba(10, 20, 32, 0.85);
+  --sc-ghost-stroke: rgba(88, 196, 221, 0.35);
+  --sc-ghost-grid: rgba(88, 196, 221, 0.22);
+  --sc-floor-glow: rgba(88, 196, 221, 0.3);
+  --sc-chip-bg: rgba(8, 14, 20, 0.55);
+  --sc-chip-line: rgba(88, 196, 221, 0.22);
+  --sc-shadow: 0 34px 90px -30px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --sc-header-line: rgba(88, 196, 221, 0.16);
+  --sc-panel-wash: rgba(8, 14, 20, 0.45);
+  background: radial-gradient(120% 135% at 50% -10%, #101b27 0%, #060a0f 56%, #020304 100%);
+}
+
+/* —— 头部排版 —— */
+.sc-head {
+  position: relative;
+  z-index: 1;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--sc-header-line);
+}
+.sc-eyebrow {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--sc-blue);
+}
+.sc-title {
+  margin: 5px 0 0;
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 500;
+  color: var(--sc-ink);
+  letter-spacing: 0.01em;
+}
+.sc-sub {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--sc-muted);
+}
+.sc-body {
+  position: relative;
+  z-index: 1;
+  padding: 16px 20px 14px;
+}
+
+/* —— 布局：图为左、读数为右；窄屏自动堆叠 —— */
+.sc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+@media (min-width: 560px) {
+  .sc-layout--side {
+    grid-template-columns: minmax(0, 1fr) 176px;
+    gap: 18px;
+  }
+  .sc-layout--side-wide {
+    grid-template-columns: minmax(0, 1fr) 168px;
+  }
+}
+
+/* —— 3D 倾斜容器（指针视差）—— */
+.sc-tilt-wrap {
+  position: relative;
+  perspective: 1000px;
+}
+.sc-tilt {
+  transform: rotateX(calc(var(--py, 0) * -4.5deg)) rotateY(calc(var(--px, 0) * 5.5deg));
+  transition: transform 0.24s ease-out;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.sc-tilt--flat {
+  transform: none !important;
+  transition: none !important;
+}
+.sc-floor-glow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -2%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--sc-floor-glow), transparent 78%);
+  filter: blur(6px);
+  pointer-events: none;
+  z-index: 0;
+}
+.sc-svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+/* —— 读数面板 —— */
+.sc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--sc-chip-line);
+  background: var(--sc-panel-wash);
+  backdrop-filter: blur(2px);
+}
+.sc-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sc-metric-k {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sc-muted);
+}
+.sc-metric-v {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 34px;
+  line-height: 1.06;
+  font-variant-numeric: tabular-nums;
+  color: var(--sc-ink);
+}
+.sc-metric-v--sm {
+  font-size: 21px;
+}
+.sc-metric-v--xs {
+  font-size: 14px;
+  font-style: normal;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+.sc-teal {
+  color: var(--sc-teal);
+}
+.sc-blue {
+  color: var(--sc-blue);
+}
+.sc-gold {
+  color: var(--sc-gold);
+}
+.sc-coral {
+  color: var(--sc-coral);
+}
+.sc-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--sc-chip-line);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--sc-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sc-legend b {
+  font-weight: 600;
+}
+.sc-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: 0;
+}
+
+/* —— 底部提示栏 —— */
+.sc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: var(--sc-muted);
+}
+.sc-btn {
+  flex: none;
+  padding: 3px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--sc-chip-line);
+  background: var(--sc-chip-bg);
+  color: var(--sc-ink);
+  font-size: 11.5px;
+  line-height: 1.6;
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+.sc-btn:hover {
+  border-color: var(--sc-blue);
+  color: var(--sc-blue);
+}
+.sc-btn:active {
+  transform: scale(0.96);
+}
+
+/* —— SVG 元素的语义色与发光 —— */
+.vs-arrow {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: sc-draw 0.6s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.vs-grid-wrap {
+  animation: sc-fade 0.55s ease-out both;
+}
+.vs-arrow--a {
+  stroke: var(--sc-teal);
+  filter: drop-shadow(0 0 var(--sc-glow-r-strong) var(--sc-teal-glow));
+}
+.vs-arrow--b {
+  stroke: var(--sc-blue);
+  filter: drop-shadow(0 0 var(--sc-glow-r-strong) var(--sc-blue-glow));
+}
+.vs-arrow--c {
+  stroke: var(--sc-violet);
+  filter: drop-shadow(0 0 var(--sc-glow-r-strong) rgba(109, 40, 217, 0.45));
+}
+.vs-arrow--d {
+  stroke: var(--sc-coral);
+  filter: drop-shadow(0 0 var(--sc-glow-r-strong) var(--sc-coral-glow));
+}
+.vs-arrow--proj {
+  stroke: var(--sc-teal);
+  opacity: 0.9;
+  stroke-dasharray: none;
+}
+.vs-sum {
+  stroke: var(--sc-gold);
+  fill: none;
+  stroke-dasharray: 0.32 0.26;
+  filter: drop-shadow(0 0 var(--sc-glow-r) var(--sc-gold-glow));
+}
+.vs-head {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sc-pop 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.vs-label {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--sc-bg-b);
+  stroke-width: 0.09px;
+  stroke-linejoin: round;
+}
+.vs-label--a {
+  fill: var(--sc-teal);
+}
+.vs-label--b {
+  fill: var(--sc-blue);
+}
+.vs-label--c {
+  fill: var(--sc-violet);
+}
+.vs-label--d {
+  fill: var(--sc-coral);
+}
+.vs-label--sum {
+  fill: var(--sc-gold);
+}
+.vs-label,
+.vs-sum-wrap,
+.vs-proj {
+  animation: sc-fade 0.45s ease-out 0.35s both;
+}
+.vs-tick {
+  font-family: ui-monospace, Consolas, monospace;
+  fill: var(--sc-muted);
+  font-size: 0.46px;
+}
+.vs-grid-minor {
+  stroke: var(--sc-grid);
+}
+.vs-grid-major {
+  stroke: var(--sc-grid-major);
+}
+.vs-axis {
+  stroke: var(--sc-axis);
+  filter: drop-shadow(0 0 var(--sc-glow-r) var(--sc-blue-glow));
+}
+.vs-handle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sc-pop 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  transition: opacity 0.15s ease;
+}
+.vs-handle:active {
+  cursor: grabbing;
+}
+.vs-handle-hit {
+  fill: transparent;
+}
+.vs-handle-ring {
+  fill: var(--sc-bg-b);
+  stroke-width: 0.14;
+  transition: stroke-width 0.15s ease;
+}
+.vs-handle-core {
+  transition: r 0.15s ease;
+}
+.vs-handle:focus {
+  outline: none;
+}
+.vs-handle:focus-visible .vs-handle-ring {
+  stroke-width: 0.24;
+  stroke-dasharray: 0.16 0.12;
+}
+.vs-handle-pulse {
+  fill: none;
+  stroke-width: 0.1;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+.vs-handle[data-active="true"] .vs-handle-pulse {
+  animation: sc-ring 1.05s ease-out infinite;
+}
+.vs-proj-band {
+  stroke: var(--sc-teal);
+  stroke-linecap: round;
+  opacity: 0.32;
+}
+.vs-proj-drop {
+  stroke: var(--sc-muted);
+  stroke-width: 0.055;
+  stroke-dasharray: 0.2 0.18;
+  opacity: 0.7;
+}
+.vs-proj-label {
+  font-family: ui-monospace, Consolas, monospace;
+  fill: var(--sc-muted);
+  font-size: 0.42px;
+}
+
+/* —— transform_2d 专用 —— */
+.tv-svg-wrap {
+  position: relative;
+}
+.tv-ghost {
+  animation: sc-rise 0.55s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+.tv-ghost--far {
+  animation-delay: 0.02s;
+}
+.tv-ghost--mid {
+  animation-delay: 0.1s;
+}
+.tv-ghost--near {
+  animation-delay: 0.18s;
+}
+.tv-ghost-plane {
+  fill: var(--sc-ghost-fill);
+  stroke: var(--sc-ghost-stroke);
+  stroke-width: 0.9;
+}
+.tv-ghost-grid {
+  stroke: var(--sc-ghost-grid);
+  stroke-width: 0.6;
+  fill: none;
+}
+.tv-parallax {
+  transform: translate(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -9px));
+  transition: transform 0.24s ease-out;
+}
+.tv-parallax--mid {
+  transform: translate(calc(var(--px, 0) * -8px), calc(var(--py, 0) * -5px));
+}
+.tv-parallax--near {
+  transform: translate(calc(var(--px, 0) * -3px), calc(var(--py, 0) * -2px));
+}
+.tv-floor {
+  filter: blur(12px);
+}
+.tv-front {
+  animation: sc-rise 0.55s cubic-bezier(0.2, 0.75, 0.3, 1) 0.16s both;
+}
+.tv-plane {
+  fill: var(--sc-plane-fill);
+  stroke: var(--sc-plane-edge);
+  stroke-width: 1.2;
+  filter: drop-shadow(0 0 var(--sc-glow-r) var(--sc-blue-glow));
+  transition: fill 0.25s ease, stroke 0.25s ease;
+}
+.tv-grid {
+  stroke: var(--sc-grid-major);
+  stroke-width: 0.7;
+  fill: none;
+}
+.tv-grid--axis {
+  stroke: var(--sc-axis);
+  stroke-width: 1.25;
+  filter: drop-shadow(0 0 var(--sc-glow-r) var(--sc-blue-glow));
+}
+.tv-square {
+  fill: var(--sc-square-fill);
+  stroke: var(--sc-square-edge);
+  stroke-width: 1.4;
+  filter: drop-shadow(0 0 var(--sc-glow-r-strong) var(--sc-blue-glow));
+  transition: fill 0.25s ease, stroke 0.25s ease;
+  animation: sc-fade 0.5s ease-out 0.28s both;
+}
+.tv-axis-line {
+  fill: none;
+  stroke-linecap: round;
+}
+.tv-axis-line--e1 {
+  stroke: var(--sc-teal);
+  filter: drop-shadow(0 0 var(--sc-glow-r-strong) var(--sc-teal-glow));
+}
+.tv-axis-line--e2 {
+  stroke: var(--sc-coral);
+  filter: drop-shadow(0 0 var(--sc-glow-r-strong) var(--sc-coral-glow));
+}
+.tv-axis-line--v {
+  stroke: var(--sc-gold);
+  filter: drop-shadow(0 0 var(--sc-glow-r-strong) var(--sc-gold-glow));
+}
+.tv-vector-ghost {
+  stroke: var(--sc-muted);
+  stroke-width: 1;
+  stroke-dasharray: 5 5;
+  opacity: 0.55;
+  fill: none;
+}
+.tv-label {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--sc-bg-b);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.tv-label--e1 {
+  fill: var(--sc-teal);
+}
+.tv-label--e2 {
+  fill: var(--sc-coral);
+}
+.tv-label--v {
+  fill: var(--sc-gold);
+}
+.tv-label--muted {
+  fill: var(--sc-muted);
+  font-style: normal;
+  font-family: ui-monospace, Consolas, monospace;
+}
+.tv-matrix-text {
+  font-family: ui-monospace, Consolas, monospace;
+  fill: var(--sc-muted);
+  font-size: 15px;
+}
+/* det < 0：定向翻转 → 平面与单位方块转为珊瑚红 */
+.tv-scene.is-flipped {
+  --sc-plane-edge: var(--sc-coral);
+  --sc-square-fill: rgba(252, 98, 85, 0.24);
+  --sc-square-edge: var(--sc-coral);
+  --sc-blue-glow: var(--sc-coral-glow);
+}
+.tv-flip-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--sc-coral);
+  animation: sc-fade 0.25s ease-out both;
+}
+.tv-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin-top: 14px;
+}
+@media (min-width: 560px) {
+  .tv-sliders {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.tv-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-serif), Georgia, serif;
+  font-style: italic;
+  font-size: 14px;
+  color: var(--sc-ink);
+}
+.tv-slider-name {
+  flex: none;
+  width: 12px;
+  color: var(--sc-blue);
+}
+.tv-slider input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  accent-color: var(--sc-blue);
+  cursor: pointer;
+}
+.tv-slider-value {
+  flex: none;
+  width: 34px;
+  text-align: right;
+  font-family: ui-monospace, Consolas, monospace;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--sc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* —— 关键帧 —— */
+@keyframes sc-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sc-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes sc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes sc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sc-ring {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes sc-flip-pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--sc-coral-glow);
+  }
+  100% {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+.tv-det-flash {
+  border-radius: 8px;
+  animation: sc-flip-pulse 0.6s ease-out 1;
+}
+
+/* 降低动态效果偏好：关闭所有入场/脉冲/视差动画 */
+@media (prefers-reduced-motion: reduce) {
+  .scene-stage *,
+  .scene-stage *::before,
+  .scene-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .sc-tilt,
+  .tv-parallax,
+  .tv-parallax--mid,
+  .tv-parallax--near {
+    transform: none !important;
+  }
+}

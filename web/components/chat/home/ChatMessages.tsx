@@ -30,6 +30,7 @@ import type {
 } from "@/context/UnifiedChatContext";
 import { apiUrl } from "@/lib/api";
 import { docIconFor } from "@/lib/doc-attachments";
+import { extractInteractiveScene } from "@/lib/interactive-scene-types";
 import { extractMathAnimatorResult } from "@/lib/math-animator-types";
 import {
   extractQuizQuestions,
@@ -61,6 +62,10 @@ const ResearchOutlineEditor = dynamic(
 );
 const VisualizationViewer = dynamic(
   () => import("@/components/visualize/VisualizationViewer"),
+  { ssr: false },
+);
+const InteractiveSceneViewer = dynamic(
+  () => import("@/components/interactive-scene/InteractiveSceneViewer"),
   { ssr: false },
 );
 
@@ -195,6 +200,12 @@ const AssistantMessage = memo(function AssistantMessage({
     return extractVisualizeResult(resultEvent.metadata);
   }, [msg.capability, resultEvent]);
 
+  // interactive_scene 工具生成的交互场景：载荷在 tool_result 事件里，随消息持久化可重放。
+  const interactiveScene = useMemo(
+    () => extractInteractiveScene(msg.events),
+    [msg.events],
+  );
+
   // Detect the ``ask_user`` terminator payload: when the assistant turn
   // ended via the ``ask_user`` tool, this is the question the user is
   // expected to answer next. Render option chips below the message.
@@ -213,6 +224,7 @@ const AssistantMessage = memo(function AssistantMessage({
     !outlinePreview &&
     !mathAnimatorResult &&
     !visualizeResult &&
+    !interactiveScene &&
     !(quizQuestions && quizQuestions.length > 0);
   const messageSegments = useMemo(
     () => (useInlineAskUserSegments ? extractMessageSegments(msg.events) : []),
@@ -282,6 +294,19 @@ const AssistantMessage = memo(function AssistantMessage({
         <MathAnimatorViewer result={mathAnimatorResult} />
       ) : visualizeResult ? (
         <VisualizationViewer result={visualizeResult} />
+      ) : interactiveScene ? (
+        <>
+          {/* 场景块保留主 LLM 的引导文字，卡片紧随其后（与旧 visualize 分支不同）。 */}
+          {msg.content ? (
+            <AssistantResponse
+              content={msg.content}
+              isStreaming={isStreaming}
+            />
+          ) : null}
+          <div className="mt-2">
+            <InteractiveSceneViewer payload={interactiveScene} />
+          </div>
+        </>
       ) : quizQuestions && quizQuestions.length > 0 ? (
         <>
           {/* Phase 1's FINISH preface (the "I researched X, now let me

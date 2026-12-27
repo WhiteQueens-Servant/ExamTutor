@@ -1546,6 +1546,14 @@ class AgenticChatPipeline:
             # server-side.
             kwargs["conversation_history"] = list(context.conversation_history or [])
             kwargs["current_user_message"] = context.user_message or ""
+        elif tool_name == "interactive_scene":
+            # 场景工具所需的语言/会话/任务目录一律由服务端注入并覆盖，
+            # 不信任模型可能编造的同名参数（语言决定场景文案，目录用于落盘隔离）。
+            kwargs["language"] = context.language or "zh"
+            kwargs["session_id"] = context.session_id or ""
+            kwargs["turn_id"] = turn_id
+            if task_dir is not None:
+                kwargs["workspace_dir"] = str(task_dir)
         elif tool_name == "geogebra_analysis":
             # The LLM never has access to the raw image bytes — we
             # unconditionally inject the first image attachment's base64

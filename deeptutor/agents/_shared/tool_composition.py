@@ -41,6 +41,9 @@ AUTO_MOUNTED_TOOLS: frozenset[str] = frozenset(
         "ask_user",
         "web_fetch",
         "github",
+        # 交互场景工具：V1 默认始终可用（老用户已保存的 enabled_optional_tools
+        # 不含新工具名，若做成 toggleable 会默认关闭，影响开箱体验）。
+        "interactive_scene",
     }
 )
 
@@ -119,6 +122,7 @@ def compose_enabled_tools(
     composed.append("web_fetch")
     composed.append("github")
     composed.append("ask_user")
+    composed.append("interactive_scene")
     return composed
 
 
